@@ -1,0 +1,377 @@
+﻿<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Panel Administratora</title>
+
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+
+    <style>
+
+        body {
+            background: #f4f6f9;
+        }
+
+        .card-stat {
+            transition: .3s;
+        }
+
+            .card-stat:hover {
+                transform: translateY(-5px);
+            }
+    </style>
+
+</head>
+
+<body>
+
+    <script>
+
+        if (!localStorage.getItem("token")) {
+            window.location.href = "login.html";
+        }
+
+    </script>
+
+    <nav class="navbar navbar-dark bg-dark">
+
+        <div class="container">
+
+            <span class="navbar-brand">
+                Panel Administratora
+            </span>
+
+            <div>
+
+                <a href="admin-rooms.html"
+                   class="btn btn-success me-2">
+
+                    Zarządzaj pokojami
+
+                </a>
+
+                <a href="admin-saunas.html"
+                   class="btn btn-info me-2">
+
+                    Zarządzaj saunami
+
+                </a>
+
+                <button class="btn btn-danger me-2"
+                        onclick="logout()">
+
+                    Wyloguj
+
+                </button>
+
+                <a href="index.html"
+                   class="btn btn-outline-light">
+                    Powrót
+                </a>
+
+            </div>
+
+        </div>
+
+    </nav>
+
+    <div class="container mt-4">
+
+        <div class="row mb-4">
+
+            <div class="col-md-4">
+
+                <div class="card shadow card-stat">
+
+                    <div class="card-body text-center">
+
+                        <h3 id="reservationCount">
+                            0
+                        </h3>
+
+                        <p>
+                            Rezerwacje
+                        </p>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+            <div class="col-md-4">
+
+                <div class="card shadow card-stat">
+
+                    <div class="card-body text-center">
+
+                        <h3 id="paidCount">
+                            0
+                        </h3>
+
+                        <p>
+                            Opłacone
+                        </p>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+            <div class="col-md-4">
+
+                <div class="card shadow card-stat">
+
+                    <div class="card-body text-center">
+
+                        <h3 id="income">
+                            0 PLN
+                        </h3>
+
+                        <p>
+                            Przychód
+                        </p>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+        </div>
+
+        <div class="card shadow">
+
+            <div class="card-body">
+
+                <h2>
+                    Lista rezerwacji
+                </h2>
+
+                <table class="table table-striped mt-3">
+
+                    <thead>
+
+                        <tr>
+
+                            <th>ID</th>
+                            <th>Imię</th>
+                            <th>Nazwisko</th>
+                            <th>Email</th>
+                            <th>Od</th>
+                            <th>Do</th>
+                            <th>Status</th>
+
+                        </tr>
+
+                    </thead>
+
+                    <tbody id="reservationTable">
+                    </tbody>
+
+                </table>
+
+            </div>
+
+        </div>
+        <div class="card shadow mt-4">
+
+            <div class="card-body">
+
+                <h2>
+                    Lista rezerwacji saun
+                </h2>
+
+                <table class="table table-striped mt-3">
+
+                    <thead>
+
+                        <tr>
+
+                            <th>ID</th>
+                            <th>Sauna ID</th>
+                            <th>Imię</th>
+                            <th>Nazwisko</th>
+                            <th>Email</th>
+                            <th>Data</th>
+                            <th>Status</th>
+
+                        </tr>
+
+                    </thead>
+
+                    <tbody id="saunaReservationTable">
+                    </tbody>
+
+                </table>
+
+            </div>
+
+        </div>
+    </div>
+
+    <script>
+
+        function logout() {
+
+            localStorage.removeItem("token");
+            localStorage.removeItem("isAdmin");
+
+            window.location.href =
+                "login.html";
+        }
+
+        async function loadReservations() {
+
+            const response =
+                await fetch("/api/Reservation");
+
+            const reservations =
+                await response.json();
+
+            const saunaResponse =
+                await fetch(
+                    "/api/SaunaReservation"
+                );
+
+            const saunaReservations =
+                await saunaResponse.json();
+
+            document.getElementById(
+                "reservationCount"
+            ).innerText =
+                reservations.length +
+                saunaReservations.length;
+
+            document.getElementById(
+                "paidCount"
+            ).innerText =
+                reservations.filter(
+                    r => r.isPaid
+                ).length
+                +
+                saunaReservations.filter(
+                    r => r.isPaid
+                ).length;
+
+            let income = 0;
+
+            const roomsResponse =
+                await fetch("/api/Room");
+
+            const rooms =
+                await roomsResponse.json();
+
+            reservations.forEach(r => {
+
+                const room =
+                    rooms.find(
+                        room => room.id === r.roomId
+                    );
+
+                if (room) {
+                    income += room.price;
+                }
+            });
+
+            const saunasResponse =
+                await fetch("/api/Sauna");
+
+            const saunas =
+                await saunasResponse.json();
+
+            saunaReservations.forEach(r => {
+
+                const sauna =
+                    saunas.find(
+                        sauna => sauna.id === r.saunaId
+                    );
+
+                if (sauna) {
+                    income += sauna.price;
+                }
+            });
+
+            document.getElementById(
+                "income"
+            ).innerText =
+                income + " PLN";
+
+            const table =
+                document.getElementById(
+                    "reservationTable"
+                );
+
+            table.innerHTML = "";
+
+            reservations.forEach(r => {
+
+                table.innerHTML += `
+                        <tr>
+
+                            <td>${r.id}</td>
+
+                            <td>${r.firstName}</td>
+
+                            <td>${r.lastName}</td>
+
+                            <td>${r.email}</td>
+
+                            <td>${r.dateFrom.split('T')[0]}</td>
+
+                            <td>${r.dateTo.split('T')[0]}</td>
+
+                            <td>
+                                ${r.isPaid
+                        ? "✅ Opłacona"
+                        : "❌ Nieopłacona"}
+                            </td>
+
+                        </tr>
+                    `;
+            });
+
+            const saunaTable =
+                document.getElementById(
+                    "saunaReservationTable"
+                );
+
+            saunaTable.innerHTML = "";
+
+            saunaReservations.forEach(r => {
+
+                saunaTable.innerHTML += `
+                           <tr>
+
+                              <td>${r.id}</td>
+
+                              <td>${r.saunaId}</td>
+
+                              <td>${r.firstName}</td>
+
+                              <td>${r.lastName}</td>
+
+                              <td>${r.email}</td>
+
+                              <td>${r.reservationDate.split('T')[0]}</td>
+
+                              <td>
+                                  ${r.isPaid
+                        ? "✅ Opłacona"
+                        : "❌ Nieopłacona"}
+                            </td>
+
+                        </tr>
+                    `;
+            });
+        }
+
+        loadReservations();
+
+    </script>
+
+</body>
+</html>
+
